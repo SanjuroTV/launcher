@@ -130,7 +130,7 @@ class Updates:
             raise Problem(OUTDATED, f"{version} isn't the newest release, {release.version} is, or its file has changed")
         if number(version) <= number(self.current):
             raise Problem(OUTDATED, f"{version} isn't newer than {self.current}, which runs")
-        self._getting.version(release, needs_free=LEAVE_FREE + TAKES + self.store.database.stat().st_size)
+        self._getting.version(release, needs_free=LEAVE_FREE + TAKES + self.store.database.stat().st_size, running=self.store.version(self.current))
 
     def _try(self, version):
         """Start it once on an empty data folder of its own. It never sees this server's data."""
