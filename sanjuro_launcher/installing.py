@@ -90,7 +90,8 @@ class Getting:
             self._child = None
 
     def _copied(self, running, asked, work):
-        """Whether the packages could be copied from the version that runs. A copy, so neither version depends on the other's."""
+        """Whether the packages could be copied from the version that runs. A copy, so neither version depends on the other's. It doesn't
+        `note` the step PACKAGES, which pages show as "Downloading requirements…": nothing is downloaded."""
         try:
             if running is None or running.packages is None or (running.code / "requirements.txt").read_bytes() != asked.read_bytes():
                 return False
