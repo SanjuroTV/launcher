@@ -96,10 +96,12 @@ class Server(NewServer):
 
     def killed(self, main):
         """As when the power goes out: in a container, everything in it ends with the launcher."""
+        noted = [self.data / f"{what}.pid" for what in ("web", "background")]
+        until(lambda: all(path.exists() and path.read_text() for path in noted))  # either may have only just started
         main.kill()
         main.wait()
-        for what in ("web", "background"):
-            os.killpg(int((self.data / f"{what}.pid").read_text()), signal.SIGKILL)
+        for path in noted:
+            os.killpg(int(path.read_text()), signal.SIGKILL)
 
     def runs(self):
         """A launcher with 0.2.0 running."""
