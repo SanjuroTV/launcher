@@ -54,11 +54,12 @@ ask() {
 
 # --- The folder with the videos ----------------------------------------------------------------------------------------------------
 
-# The files Sanjuro takes for videos. It's `find` itself that runs, so that stopping this stops it. Hidden ones aren't looked at, and links aren't followed, as when it scans.
+# The files Sanjuro takes for videos. It's `find` itself that runs, so that stopping this stops it. Hidden ones aren't looked at, links
+# to files count and links to folders aren't followed, as when it scans.
 videos_in() {
-  exec find "$1/" -name '.?*' -prune -o -type f \( -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' \
+  exec find "$1/" -name '.?*' -prune -o \( -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' \
     -o -iname '*.avi' -o -iname '*.wmv' -o -iname '*.flv' -o -iname '*.mpg' -o -iname '*.mpeg' -o -iname '*.ts' -o -iname '*.m2ts' \
-    -o -iname '*.ogv' -o -iname '*.3gp' \) -print 2>/dev/null
+    -o -iname '*.ogv' -o -iname '*.3gp' \) \( -type f -o -type l -exec test -f {} \; \) -print 2>/dev/null
 }
 
 # "838 videos", from how many there are and whether that's all of them.
@@ -105,7 +106,9 @@ folder_from() {
   [ -d "$typed" ] || typed=$(printf '%s' "$typed" | sed 's/\\\(.\)/\1/g')
   [ -n "$typed" ] && [ -d "$typed" ] || return 1
   CHOSEN=$(cd "$typed" 2>/dev/null && pwd)
-  [ -n "$CHOSEN" ] || CHOSEN=$typed # it's there, but this user can't open it: Sanjuro's check says so
+  [ -z "$CHOSEN" ] || return 0
+  # It's there, but this user can't open it: Sanjuro's check says so.
+  case $typed in /*) CHOSEN=$typed ;; *) CHOSEN=$PWD/$typed ;; esac
 }
 
 # Into MEDIA and COUNT. It looks in no folder but the one that's typed: on a Mac, looking around makes macOS ask for permission.
@@ -193,7 +196,7 @@ taken() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 
 detect_port() {
   PORT=8080
-  while taken "$PORT" && [ "$PORT" -lt 8099 ]; do PORT=$((PORT + 1)); done
+  while taken "$PORT" && [ "$PORT" -lt 65535 ]; do PORT=$((PORT + 1)); done
   [ "$PORT" = 8080 ] || WHY_PORT=" (something else uses 8080)"
 }
 
@@ -514,10 +517,14 @@ main() {
     if ! curl -fsSL "$FROM/compose.yaml" -o "$TEMP/compose.yaml" || ! grep -qF "$OURS" "$TEMP/compose.yaml"; then
       fail "Sanjuro couldn’t be downloaded." "Is this computer connected to the internet?"
     fi
-    cat "$TEMP/compose.yaml" >"$DIR/compose.yaml" || fail "$DIR/compose.yaml couldn’t be saved."
+    # It gets its name once the image is here: if that fails, the next run downloads both again.
+    cat "$TEMP/compose.yaml" >"$DIR/compose.yaml.new" || fail "$DIR/compose.yaml couldn’t be saved."
     say "Downloading the Docker image…"
-    with_env -u TZ SANJURO_MEDIA="$MEDIA" docker compose --project-directory "$DIR" -f "$DIR/compose.yaml" -p "$PROJECT" pull ||
+    if ! with_env -u TZ SANJURO_MEDIA="$MEDIA" docker compose --project-directory "$DIR" -f "$DIR/compose.yaml.new" -p "$PROJECT" pull; then
+      rm -f "$DIR/compose.yaml.new"
       fail "The Docker image couldn’t be downloaded." "Is this computer connected to the internet? Then run this again."
+    fi
+    mv "$DIR/compose.yaml.new" "$DIR/compose.yaml" || fail "$DIR/compose.yaml couldn’t be saved."
   fi
   check_reading
   save_env

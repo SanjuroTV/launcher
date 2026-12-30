@@ -239,6 +239,26 @@ def test_ways_to_type_a_folder(computer, typed):
     computer.runs().sees("> ").types(typed.format(home=computer.home) + "\n").sees(f"Videos      {videos} (3 videos)")
 
 
+@pytest.mark.skipif(os.getuid() == 0, reason="an administrator can open every folder")
+def test_a_relative_folder_that_cannot_be_opened(computer):
+    videos = computer.videos("secret")
+    videos.chmod(0)
+    try:
+        t = computer.runs("/bin/sh", "-c", f"cd '{computer.home}' && exec /bin/bash '{SCRIPT}'").sees("> ").types("secret\n")
+        t.sees(f"Videos      {videos} (not counted yet)")
+    finally:
+        videos.chmod(0o755)
+
+
+def test_links_are_counted_as_sanjuro_scans_them(computer):
+    """Links to files are followed, links to folders aren't."""
+    real, links = computer.videos("Real"), computer.videos("Links", 0)
+    (links / "Movie.mkv").symlink_to(real / "0.mkv")
+    (links / "folder").symlink_to(real)
+    (links / "folder.mkv").symlink_to(real)
+    computer.runs().sees("> ").types("~/Links\n").sees("Links (1 video)")
+
+
 def test_a_folder_without_videos(computer):
     computer.videos("Empty", 0)
     videos = computer.videos("Films")
@@ -274,6 +294,25 @@ def test_changing_the_port(computer):
     t = computer.runs()
     t.sees("> ").types(f"{videos}\n").sees("N to exit").types("p").sees("> ").types("80\n").sees("isn’t a number from")
     t.sees("> ").types(f"{taken}\n").sees("Something else").sees("> ").types(f"{port}\n").sees(f"Port        {port}")
+
+
+def test_many_ports_are_taken(computer):
+    computer.videos()
+    taken = []
+    try:
+        for port in range(8080, 8100):
+            taken.append(socket.socket())
+            taken[-1].setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                taken[-1].bind(("127.0.0.1", port))
+                taken[-1].listen(128)
+            except OSError:  # something else has it, which is as good
+                pass
+        t = computer.runs().sees("> ").types("~/Videos\n").sees("(something else uses 8080)")
+        assert int(re.search(r"Port +(\d+)", t.said)[1]) > 8099
+    finally:
+        for one in taken:
+            one.close()
 
 
 def test_running_it_again(computer):
@@ -373,6 +412,17 @@ def test_no_internet(computer):
     t = computer.runs(SANJURO_FROM="file:///not/there")
     t.sees("> ").types(f"{videos}\n").sees("N to exit").types("y").sees("couldn’t be downloaded").ends(1)
     assert not (computer.dir / ".env").exists()
+
+
+def test_the_image_is_downloaded_again_after_it_failed(computer):
+    computer.videos()
+    computer.says("offline", "yes")
+    computer.runs().sees("> ").types("~/Videos\n").sees("N to exit").types("y").sees("image couldn’t be downloaded").ends(1)
+    assert list(computer.dir.iterdir()) == []
+    (computer.stand_in / "offline").unlink()
+    computer.runs().sees("> ").types("~/Videos\n").sees("N to exit").types("y").sees("can read your videos").ends(1)
+    assert computer.did() == ["pull", "pull", "run", "up"]
+    assert [file.name for file in sorted(computer.dir.iterdir())] == [".env", "compose.yaml"]
 
 
 def test_the_launcher_is_stuck(computer):
