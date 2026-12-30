@@ -1,0 +1,64 @@
+name: Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Before an image is published (image.yml).
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: launcher
+      - uses: actions/checkout@v7
+        with:
+          repository: SanjuroTV/Sanjuro
+          path: server
+      - name: The rules are the same as Sanjuro's
+        run: |
+          for file in rules/{commit-messages,no-private-links,no-real-hosts,no-named-products-in-plans}.mdc skills/commit-messages/SKILL.md; do
+            cmp "launcher/.cursor/$file" "server/.cursor/$file"
+          done
+      - uses: actions/setup-python@v7
+        with:
+          # The image's.
+          python-version: "3.13"
+      - name: Check the code
+        run: launcher/bin/dev lint
+      - name: Run the tests
+        run: launcher/bin/dev test -rs
+
+  # The image, on both kinds of machine it's published for: a new server on a stand-in for Sanjuro, and on its newest release.
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the image and run it
+        run: bin/dev test-image -rs
+
+  # The one check a pull request needs before it's merged: every job above passed.
+  check:
+    if: always()
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ]; done

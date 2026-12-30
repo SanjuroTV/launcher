@@ -1,0 +1,14 @@
+# For development alone: the launcher isn't a package, and needs nothing but Python.
+[tool.ruff]
+# The code wraps at about 110; long lines aren't checked, only mistakes.
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test modules import fixtures from each other and take them as arguments, which reads as a redefinition.
+"tests/*" = ["F811"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

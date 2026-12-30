@@ -1,0 +1,47 @@
+# Runs Sanjuro. Put this file in a folder of its own, with a file named .env beside it that says where your videos are:
+#
+#   SANJURO_MEDIA=/path/to/videos
+#
+# Then `docker compose up -d`, and open http://localhost:8080. The first start downloads Sanjuro, so it needs the internet.
+# Pulling a newer image doesn't update Sanjuro: that's done in Library → Updates.
+
+# Fixed, so the data volume is always sanjuro_sanjuro-data whatever folder this is in.
+name: sanjuro
+
+services:
+  sanjuro:
+    image: ghcr.io/sanjurotv/sanjuro:1
+    restart: unless-stopped
+    ports:
+      - "${SANJURO_PORT:-8080}:8080"
+    environment:
+      # All optional; put values in .env.
+      # The local time zone (e.g. Europe/Paris), for the nightly work.
+      TZ: ${TZ:-UTC}
+      # 1 when people reach it over HTTPS.
+      SANJURO_COOKIE_SECURE: ${SANJURO_COOKIE_SECURE:-0}
+      # How many reverse proxies are in front of it.
+      SANJURO_PROXY_COUNT: ${SANJURO_PROXY_COUNT:-0}
+      SANJURO_SESSION_IDLE_DAYS: ${SANJURO_SESSION_IDLE_DAYS:-30}
+      # One is made and kept with the data unless it's given here.
+      SANJURO_SECRET_KEY: ${SANJURO_SECRET_KEY:-}
+      SANJURO_PLUGIN_DIRECTORY: ${SANJURO_PLUGIN_DIRECTORY:-}
+      SANJURO_THREADS: ${SANJURO_THREADS:-8}
+      # `web` runs background work in the web server's process instead of one of its own.
+      SANJURO_BACKGROUND: ${SANJURO_BACKGROUND:-process}
+      # The version a new server starts with, such as 0.2.0, in place of the newest.
+      SANJURO_VERSION: ${SANJURO_VERSION:-}
+    volumes:
+      # Sanjuro itself, the database, thumbnails and the secret key. `docker compose down -v` deletes it.
+      - sanjuro-data:/data
+      # The videos: SANJURO_MEDIA, or a folder (or a link to one) named `media` beside this file. Sanjuro never changes them.
+      # Fails if it's missing instead of mounting an empty folder.
+      - type: bind
+        source: ${SANJURO_MEDIA:-./media}
+        target: /app/media
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  sanjuro-data:

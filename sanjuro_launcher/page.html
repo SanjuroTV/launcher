@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<noscript><meta http-equiv="refresh" content="5"></noscript>
+<style>
+@font-face { font-family: "Figtree"; font-weight: 300 900; src: url("data:font/woff2;base64,{{figtree}}") format("woff2"); }
+@font-face { font-family: "Schibsted Grotesk"; font-weight: 400 900; src: url("data:font/woff2;base64,{{schibsted}}") format("woff2"); }
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  --bg: #f3eee5; --ink: #1f1a14; --muted: #6b5f52; --panel: #fbf8f2; --line: #ddd4c4; --edge: #b3a792;
+  --warn: #f7e3c4; --warn-ink: #5a4526; --shadow: rgba(60, 40, 20, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f141d; --ink: #ece8df; --muted: #a5adba; --panel: #151c28; --line: #2c3646; --edge: #4d596c;
+    --warn: #33291a; --warn-ink: #d9cbb2; --shadow: rgba(0, 0, 0, 0.45);
+  }
+}
+body {
+  display: flex; min-height: 100vh; margin: 0; padding: 32px 16px; background: var(--bg); color: var(--ink);
+  font-family: "Schibsted Grotesk", "Avenir Next", "Segoe UI", sans-serif; font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+}
+main { width: min(520px, 100%); margin: auto; }
+.brand {
+  display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 16px;
+  font-family: "Figtree", "Schibsted Grotesk", sans-serif; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase;
+}
+.brand-mark { display: block; flex: none; width: 32px; height: 32px; }
+.tile { fill: #d6403a; }
+.letter { fill: #fff; }
+#card {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px; border-radius: 20px; background: var(--panel);
+  box-shadow: 0 1px 2px var(--shadow), 0 18px 48px var(--shadow);
+}
+h1 { margin: 0 0 6px; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+p b { color: var(--ink); }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: #d6403a; }
+ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: 12px; }
+li > span:nth-child(2) { flex: 1; min-width: 0; }
+li > span:nth-child(3) { color: var(--muted); font-size: 0.875rem; text-align: right; }
+.dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; }
+.todo { color: var(--muted); }
+.todo .dot { border: 2px solid var(--edge); }
+.now .dot { border: 2px solid #d6403a; }
+.now .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #d6403a; }
+.done .dot { background: #2f7d4f; }
+.head { display: flex; align-items: flex-start; gap: 14px; }
+.head .dot { margin-top: 5px; background: #a85a00; }
+.head > div { min-width: 0; }
+.box { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--warn); }
+.box p { color: var(--warn-ink); }
+@media (max-width: 640px) {
+  body { padding: 16px 12px; }
+  #card { padding: 20px; border-radius: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+<p class="brand" style="color: inherit"><svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true"><clipPath id="brand-tile"><rect width="100" height="100" rx="21"/></clipPath><g clip-path="url(#brand-tile)"><rect class="tile" width="100" height="100"/><clipPath id="brand-above"><rect x="-100" y="-200" width="300" height="247.2" transform="rotate(-30 50 50)"/></clipPath><clipPath id="brand-below"><rect x="-100" y="52.8" width="300" height="247.2" transform="rotate(-30 50 50)"/></clipPath><g transform="translate(3.464 -2)"><g clip-path="url(#brand-above)"><path class="letter" transform="translate(50 50) scale(.0726 -.0726) translate(-299.5 -350)" d="M305 -12Q256 -12 209.0 1.5Q162 15 123.5 39.0Q85 63 60.0 93.5Q35 124 30 158L214 209Q223 184 245.0 166.5Q267 149 302 147Q330 146 351.5 162.0Q373 178 373 204Q373 221 360.5 236.5Q348 252 321 259L216 286Q162 300 123.5 329.0Q85 358 64.5 400.0Q44 442 44 494Q44 597 112.5 654.5Q181 712 305 712Q371 712 421.5 695.0Q472 678 508.5 641.5Q545 605 569 546L386 493Q381 513 360.5 533.0Q340 553 305 553Q271 553 252.5 538.0Q234 523 234 494Q234 476 249.0 462.5Q264 449 292 442L398 415Q478 395 523.0 336.5Q568 278 568 203Q568 134 536.5 86.0Q505 38 446.0 13.0Q387 -12 305 -12Z"/></g><g transform="translate(-6.928 4)"><g clip-path="url(#brand-below)"><path class="letter" transform="translate(50 50) scale(.0726 -.0726) translate(-299.5 -350)" d="M305 -12Q256 -12 209.0 1.5Q162 15 123.5 39.0Q85 63 60.0 93.5Q35 124 30 158L214 209Q223 184 245.0 166.5Q267 149 302 147Q330 146 351.5 162.0Q373 178 373 204Q373 221 360.5 236.5Q348 252 321 259L216 286Q162 300 123.5 329.0Q85 358 64.5 400.0Q44 442 44 494Q44 597 112.5 654.5Q181 712 305 712Q371 712 421.5 695.0Q472 678 508.5 641.5Q545 605 569 546L386 493Q381 513 360.5 533.0Q340 553 305 553Q271 553 252.5 538.0Q234 523 234 494Q234 476 249.0 462.5Q264 449 292 442L398 415Q478 395 523.0 336.5Q568 278 568 203Q568 134 536.5 86.0Q505 38 446.0 13.0Q387 -12 305 -12Z"/></g></g></g></g></svg>Sanjuro</p>
+<section id="card">{{card}}</section>
+</main>
+<script>
+// Asks how it's going, and opens the page that was asked for once Sanjuro answers instead. In between nobody may, for a moment.
+const card = document.getElementById("card");
+let shown = card.innerHTML;
+async function look() {
+  try {
+    const answer = await fetch(location.href, { headers: { "X-Launcher": "card" }, cache: "no-store" });
+    if (!answer.headers.has("X-Sanjuro-Launcher")) return location.replace(location.href.split("#")[0]);
+    // "confirming": Sanjuro itself, being tried after an update. It lets everyone in soon, so this page waits.
+    const text = answer.headers.get("X-Sanjuro-Launcher") === "confirming" ? shown : await answer.text();
+    if (text !== shown) {
+      card.innerHTML = shown = text;
+      document.title = card.querySelector("h1").textContent;
+    }
+  } catch {}
+  setTimeout(look, 2000);
+}
+setTimeout(look, 2000);
+</script>
+</body>
+</html>

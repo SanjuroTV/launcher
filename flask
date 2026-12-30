@@ -1,0 +1,3 @@
+#!/bin/sh
+# `flask` in the image: with the code and the key of the Sanjuro that runs, also from `docker compose exec`.
+exec python -I /usr/local/lib/sanjuro-launcher --flask "$@"

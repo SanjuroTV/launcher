@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Local development tasks. Run `bin/dev help` for the list.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+VENV=.venv
+PYTHON=${PYTHON:-python3}
+IMAGE=${IMAGE:-sanjuro-launcher:dev}
+
+usage() {
+  cat <<'EOF'
+Usage: bin/dev <command> [args]
+
+  test [args]        Run the tests, in parallel (args go to pytest; -n 0 runs them in one process)
+  lint [args]        Check the code with ruff (args go to `ruff check`)
+  image              Build the Docker image, as sanjuro-launcher:dev (IMAGE changes that)
+  test-image [args]  Build the image, then run it on a stand-in for Sanjuro, and on its newest release when there is one
+EOF
+}
+
+setup() {
+  [[ -x $VENV/bin/python ]] || "$PYTHON" -m venv "$VENV"
+  if [[ ! -x $VENV/bin/pytest || ! -x $VENV/bin/ruff ]]; then
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check "pytest>=8" "pytest-xdist>=3" "ruff>=0.6"
+  fi
+}
+
+image() {
+  docker build --quiet --build-arg VERSION=0.0 --build-arg BUILT="$(date -u +%F)" --tag "$IMAGE" .
+}
+
+command=${1:-help}
+shift || true
+
+case $command in
+  test)
+    setup
+    exec "$VENV/bin/pytest" -n auto "$@"
+    ;;
+  lint)
+    setup
+    exec "$VENV/bin/ruff" check "$@"
+    ;;
+  image)
+    image
+    ;;
+  test-image)
+    setup
+    image
+    SANJURO_TEST_IMAGE=$IMAGE exec "$VENV/bin/pytest" tests/test_image.py "$@"
+    ;;
+  help | -h | --help)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $command" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
