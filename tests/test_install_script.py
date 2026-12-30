@@ -127,7 +127,6 @@ class Computer:
             "STAND_IN": str(self.stand_in),
             "SANJURO_FROM": REPO.as_uri(),
             "SANJURO_WAIT": "5",
-            "SANJURO_ROOT": str(at / "root"),
         }
         self.terminals, self.server = [], None
 
@@ -184,16 +183,10 @@ def computer(tmp_path):
     computer.close()
 
 
-def number_of(terminal, folder):
-    """The number a folder has in the list."""
-    terminal.sees("Type a number")
-    return re.search(rf"(\d)\) {re.escape(str(folder))}  \(", terminal.said)[1]
-
-
 def test_a_new_server(computer):
     videos = computer.videos(count=1234)
     t = computer.runs(TZ="Mars/Base")  # what a shell has set isn't this computer's
-    t.types(number_of(t, videos) + "\n").sees(f"Videos      {videos} (1,234 videos)").sees("Port        8").sees("N to exit")
+    t.sees("> ").types(f"{videos}\n").sees(f"Videos      {videos} (1,234 videos)").sees("Port        8").sees("N to exit")
     assert not computer.dir.exists() and computer.asked() == []
     port = re.search(r"Port +(\d+)", t.said)[1]
     t.types("y").sees("Sanjuro can read your videos").sees("isn’t ready yet", 30).sees(f"http://localhost:{port}")
@@ -206,21 +199,22 @@ def test_a_new_server(computer):
     assert computer.asked()[2][1] == {"SANJURO_MEDIA": None, "SANJURO_PORT": None, "TZ": None}
 
 
-def test_drives_with_videos(computer):
+def test_it_looks_in_no_folder_but_the_one_typed(computer):
+    """On a Mac, looking around the home folder and drives makes macOS ask for permission."""
     computer.videos()
-    for name in ("mnt/Films", "mnt/Papers", "Volumes/TimeMachine"):
-        (computer.at / "root" / name).mkdir(parents=True)
-    (computer.at / "root/mnt/Films/a.mp4").touch()
-    (computer.at / "root/Volumes/TimeMachine/a.mp4").touch()
-    (computer.at / "root/Volumes/Startup").symlink_to("/")
-    t = computer.runs().sees("Type a number")
-    assert re.findall(r"\d\) (\S+)  \((.+)\)", t.said) == [(str(computer.home / "Videos"), "3 videos"), (str(computer.at / "root/mnt/Films"), "1 video")]
+    videos = computer.videos("Films")
+    (computer.bin / "find").write_text(f'#!/bin/sh\necho "$1" >> "$STAND_IN/looked"\nexec {shutil.which("find")} "$@"\n')
+    (computer.bin / "find").chmod(0o755)
+    t = computer.runs().sees("> ")
+    assert not (computer.stand_in / "looked").exists()
+    t.types("~/Films\n").sees("(3 videos)")
+    assert (computer.stand_in / "looked").read_text() == f"{videos}/\n"
 
 
 def test_nothing_happens_before_yes(computer):
     videos = computer.videos()
     t = computer.runs()
-    t.types(number_of(t, videos) + "\n").sees("N to exit").types("x\nn").sees("Nothing was changed.").ends()
+    t.sees("> ").types(f"{videos}\n").sees("N to exit").types("x\nn").sees("Nothing was changed.").ends()
     assert not computer.dir.exists() and computer.asked() == []
 
 
@@ -261,7 +255,7 @@ def test_a_folder_without_videos(computer):
 def test_changing_the_time_zone(computer):
     videos = computer.videos()
     t = computer.runs()
-    t.types(number_of(t, videos) + "\n").sees("N to exit").types("t").sees("> ")
+    t.sees("> ").types(f"{videos}\n").sees("N to exit").types("t").sees("> ")
     if not any(Path("/usr/share/zoneinfo", name).exists() for name in ("zone.tab", "zone1970.tab")):
         t.types("nowhere at all!\n").sees("has to look like").sees("> ").types("Europe/Paris\n").sees("Time zone   Europe/Paris")
         return
@@ -278,7 +272,7 @@ def test_changing_the_port(computer):
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
     t = computer.runs()
-    t.types(number_of(t, videos) + "\n").sees("N to exit").types("p").sees("> ").types("80\n").sees("isn’t a number from")
+    t.sees("> ").types(f"{videos}\n").sees("N to exit").types("p").sees("> ").types("80\n").sees("isn’t a number from")
     t.sees("> ").types(f"{taken}\n").sees("Something else").sees("> ").types(f"{port}\n").sees(f"Port        {port}")
 
 
@@ -364,7 +358,7 @@ def test_docker_only_for_administrators(computer):
 def test_no_internet(computer):
     videos = computer.videos()
     t = computer.runs(SANJURO_FROM="file:///not/there")
-    t.types(number_of(t, videos) + "\n").sees("N to exit").types("y").sees("couldn’t be downloaded").ends(1)
+    t.sees("> ").types(f"{videos}\n").sees("N to exit").types("y").sees("couldn’t be downloaded").ends(1)
     assert not (computer.dir / ".env").exists()
 
 

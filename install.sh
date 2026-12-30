@@ -8,7 +8,6 @@
 #
 #   SANJURO_DIR    the folder for the two files, instead of ~/sanjuro
 #   SANJURO_FROM   where compose.yaml comes from, to try a change to it
-#   SANJURO_ROOT   where /mnt, /media, /Volumes and so on are looked for, for the tests
 #
 # It has to run on macOS's bash, which is 3.2: no associative arrays, no ${x,,}, and an empty array counts as unset.
 
@@ -17,9 +16,8 @@ set -u
 FROM=${SANJURO_FROM:-https://raw.githubusercontent.com/SanjuroTV/launcher/master}
 PROJECT=${COMPOSE_PROJECT_NAME:-sanjuro} # compose.yaml's name
 OURS='image: ghcr.io/sanjurotv/sanjuro:'
-ROOT=${SANJURO_ROOT:-}
 WAIT=${SANJURO_WAIT:-300} # seconds for Sanjuro to be installed and answer
-LOOK=5                    # seconds to look for videos
+LOOK=5                    # seconds to count the videos
 
 MEDIA="" ZONE="" PORT="" COUNT="" DIR="" TEMP="" SYSTEM="" DOCKER="" SUDO="" AGAIN="" NOTE="" WHY_PORT=""
 
@@ -54,11 +52,11 @@ ask() {
   IFS= read -r -e -p "$1" LINE || leave
 }
 
-# --- Folders with videos -----------------------------------------------------------------------------------------------------------
+# --- The folder with the videos ----------------------------------------------------------------------------------------------------
 
-# The files Sanjuro takes for videos, for `find`. Hidden ones aren't looked at, and links aren't followed, as when it scans.
+# The files Sanjuro takes for videos. It's `find` itself that runs, so that stopping this stops it. Hidden ones aren't looked at, and links aren't followed, as when it scans.
 videos_in() {
-  find "$1/" -name '.?*' -prune -o -type f \( -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' \
+  exec find "$1/" -name '.?*' -prune -o -type f \( -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' \
     -o -iname '*.avi' -o -iname '*.wmv' -o -iname '*.flv' -o -iname '*.mpg' -o -iname '*.mpeg' -o -iname '*.ts' -o -iname '*.m2ts' \
     -o -iname '*.ogv' -o -iname '*.3gp' \) -print 2>/dev/null
 }
@@ -76,47 +74,20 @@ in_words() {
   fi
 }
 
-# Counts the videos in the folders given, all at the same time and for a few seconds at most: into FOUND (numbers) and FULLY
-# ("all", or "part" where there wasn't time).
+# Counts the videos in a folder, for a few seconds at most, into COUNT.
 count_videos() {
-  local i=0 folder pid busy tries=$((LOOK * 5))
-  local pids
-  pids=() FOUND=() FULLY=()
-  for folder in "$@"; do
-    videos_in "$folder" >"$TEMP/found.$i" &
-    pids[i]=$!
-    i=$((i + 1))
-  done
-  while [ "$tries" -gt 0 ]; do
-    busy=""
-    for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && busy=yes; done
-    [ -n "$busy" ] || break
+  local pid tries=$((LOOK * 5)) fully=all
+  COUNT="not counted yet"
+  [ -r "$1" ] || return 0
+  videos_in "$1" >"$TEMP/found" &
+  pid=$!
+  while [ "$tries" -gt 0 ] && kill -0 "$pid" 2>/dev/null; do
     sleep 0.2
     tries=$((tries - 1))
   done
-  i=0
-  for pid in "${pids[@]}"; do
-    FULLY[i]=all
-    kill "$pid" 2>/dev/null && FULLY[i]=part
-    wait "$pid" 2>/dev/null
-    FOUND[i]=$(wc -l <"$TEMP/found.$i" | tr -d ' ')
-    rm -f "$TEMP/found.$i"
-    i=$((i + 1))
-  done
-}
-
-# Where videos usually are, into PLACES: the user's own folder for them, and drives.
-usual_places() {
-  local place me
-  me=$(id -un)
-  PLACES=()
-  for place in "$HOME/Videos" "$HOME/Movies" "$ROOT"/Volumes/* "$ROOT"/mnt/* "$ROOT"/media/* "$ROOT/media/$me"/* "$ROOT/run/media/$me"/* "$ROOT"/srv/*; do
-    case ${place##*/} in
-      # Backups, and /media/<user>, which holds that user's drives: they're looked at one by one.
-      TimeMachine* | "Time Machine"* | com.apple.* | "$me") continue ;;
-    esac
-    [ -d "$place" ] && [ ! -L "$place" ] && [ -r "$place" ] && PLACES[${#PLACES[@]}]=$place
-  done
+  kill "$pid" 2>/dev/null && fully=part
+  wait "$pid" 2>/dev/null
+  COUNT=$(in_words "$(wc -l <"$TEMP/found" | tr -d ' ')" "$fully")
 }
 
 # What was typed, as a folder's whole path in CHOSEN: `~` and quotes are fine, and so is a folder dragged here, with its `\ `.
@@ -137,56 +108,24 @@ folder_from() {
   [ -n "$CHOSEN" ] || CHOSEN=$typed # it's there, but this user can't open it: Sanjuro's check says so
 }
 
-# Into MEDIA and COUNT.
+# Into MEDIA and COUNT. It looks in no folder but the one that's typed: on a Mac, looking around makes macOS ask for permission.
 choose_videos() {
-  local i n places counts
   title "Where are your videos?"
-  usual_places
-  places=() counts=()
-  if [ ${#PLACES[@]} -gt 0 ]; then
-    say "Looking for them…"
-    count_videos "${PLACES[@]}"
-    i=0
-    while [ $i -lt ${#PLACES[@]} ] && [ ${#places[@]} -lt 8 ]; do
-      if [ "${FOUND[i]}" -gt 0 ]; then
-        places[${#places[@]}]=${PLACES[i]}
-        counts[${#counts[@]}]=$(in_words "${FOUND[i]}" "${FULLY[i]}")
-      fi
-      i=$((i + 1))
-    done
-  fi
-  n=${#places[@]}
-  i=0
-  while [ $i -lt "$n" ]; do
-    printf '  %d) %s  (%s)\n' $((i + 1)) "${places[i]}" "${counts[i]}"
-    i=$((i + 1))
-  done
-  if [ "$n" -gt 0 ]; then
-    say "Type a number, or another folder’s path."
-  else
-    say "Type the folder’s path, or drag the folder here."
-  fi
+  say "Type the folder’s path, or drag the folder here."
   while :; do
     ask "> "
     [ -n "$LINE" ] || continue
-    case $LINE in
-      [1-9]) if [ "$LINE" -le "$n" ]; then
-        MEDIA=${places[LINE - 1]} COUNT=${counts[LINE - 1]}
-        return
-      fi ;;
-    esac
     if ! folder_from "$LINE"; then
       say "There’s no folder at that path. Try again."
       continue
     fi
     count_videos "$CHOSEN"
-    if [ "${FOUND[0]}" = 0 ] && [ "${FULLY[0]}" = all ] && [ -r "$CHOSEN" ]; then
+    if [ "$COUNT" = "0 videos" ]; then
       say "There are no videos in that folder yet. Press Y to use it anyway, or any other key to choose another."
       key
       [ "$KEY" = Y ] || continue
     fi
-    MEDIA=$CHOSEN COUNT=$(in_words "${FOUND[0]}" "${FULLY[0]}")
-    [ -r "$CHOSEN" ] || COUNT="not counted yet"
+    MEDIA=$CHOSEN
     return
   done
 }
@@ -568,7 +507,6 @@ main() {
   fi
   if [ -n "$AGAIN" ] && [ -d "$MEDIA" ]; then
     count_videos "$MEDIA"
-    COUNT=$(in_words "${FOUND[0]}" "${FULLY[0]}")
   else
     [ -z "$AGAIN" ] || say "The folder with your videos, $MEDIA, isn’t there any more."
     choose_videos
