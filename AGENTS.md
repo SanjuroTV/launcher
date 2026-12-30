@@ -14,6 +14,7 @@ also makes the Docker image, which has Python, FFmpeg and the launcher, but not 
 - `sanjuro_launcher/__main__.py`: what it does, in order. `version.py`: what it asks of a version of Sanjuro. `store.py`: which version runs,
   and what's in the data folder's `app/`. `installing.py`: downloading one. `updating.py`: updating and going back. `supervisor.py` and
   `children.py`: the processes. `page.py` and `page.html`: what people see while Sanjuro isn't running.
+- `install.sh`: sets up a server on Linux or a Mac, as README's first command. It runs on the computer itself, not in the image.
 - `flask`: the command in the image, so `docker compose exec sanjuro flask …` runs in the version that's installed.
 - A build of one's own, which Sanjuro's `bin/deploy` makes, is this image with Sanjuro's code in `/app`. It always runs, and is never updated.
 - `SANJURO_RELEASES` and `SANJURO_PACKAGE_INDEX` say where releases and packages are, to try a release before it's published. A server of
@@ -29,6 +30,18 @@ What a version has to answer is in `version.py`, and what's in `app/` in `store.
 - **A launcher keeps running the versions that ask for a lower number.** Never take away something that a released version uses.
 - **A change to both** goes here first, in an image that's published. Then a Sanjuro release may ask for it.
 - `X-Sanjuro-Launcher`, the names of the steps (`updating.STEPS`) and of the problems (`problems.py`) are read by Sanjuro's pages too.
+
+## The install script
+
+**People run `install.sh` straight from `master`, so merging a change publishes it.**
+
+- It runs on macOS's bash 3.2 as well as on newer ones, and needs only what every system has, and `curl`.
+- It never installs Docker, which is large: without it, it says so before asking anything, and stops.
+- It changes nothing, and asks for no password, before Y is pressed. It never touches a Sanjuro that was set up another way or from another
+  folder, and it changes who can read the videos only when it's told to.
+- `tests/test_install_script.py` runs it in a terminal, with a stand-in for Docker. The **Check** workflow does that on Linux and on a Mac.
+- To try a change to `compose.yaml` with it: `SANJURO_FROM=file://$PWD ./install.sh`. With `COMPOSE_PROJECT_NAME` and `SANJURO_DIR` it
+  sets up a second server beside the one that's there.
 
 ## Publishing an image
 

@@ -13,7 +13,7 @@ usage() {
 Usage: bin/dev <command> [args]
 
   test [args]        Run the tests, in parallel (args go to pytest; -n 0 runs them in one process)
-  lint [args]        Check the code with ruff (args go to `ruff check`)
+  lint [args]        Check the scripts with shellcheck, and the code with ruff (args go to `ruff check`)
   image              Build the Docker image, as sanjuro-launcher:dev (IMAGE changes that)
   test-image [args]  Build the image, then run it on a stand-in for Sanjuro, and on its newest release when there is one
 EOF
@@ -21,8 +21,8 @@ EOF
 
 setup() {
   [[ -x $VENV/bin/python ]] || "$PYTHON" -m venv "$VENV"
-  if [[ ! -x $VENV/bin/pytest || ! -x $VENV/bin/ruff ]]; then
-    "$VENV/bin/pip" install --quiet --disable-pip-version-check "pytest>=8" "pytest-xdist>=3" "ruff>=0.6"
+  if [[ ! -x $VENV/bin/pytest || ! -x $VENV/bin/ruff || ! -x $VENV/bin/shellcheck ]]; then
+    "$VENV/bin/pip" install --quiet --disable-pip-version-check "pytest>=8" "pytest-xdist>=3" "ruff>=0.6" "shellcheck-py>=0.10"
   fi
 }
 
@@ -40,6 +40,7 @@ case $command in
     ;;
   lint)
     setup
+    "$VENV/bin/shellcheck" install.sh bin/dev
     exec "$VENV/bin/ruff" check "$@"
     ;;
   image)
