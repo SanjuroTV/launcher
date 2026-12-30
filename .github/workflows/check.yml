@@ -35,6 +35,17 @@ jobs:
       - name: Run the tests
         run: launcher/bin/dev test -rs
 
+  # The install script, on the bash that a Mac has.
+  install-on-a-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Run the install script's tests
+        run: bin/dev test -rs tests/test_install_script.py
+
   # The image, on both kinds of machine it's published for: a new server on a stand-in for Sanjuro, and on its newest release.
   image:
     strategy:
@@ -53,7 +64,7 @@ jobs:
   # The one check a pull request needs before it's merged: every job above passed.
   check:
     if: always()
-    needs: [test, image]
+    needs: [test, install-on-a-mac, image]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
