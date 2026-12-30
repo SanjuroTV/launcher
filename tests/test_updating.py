@@ -151,6 +151,37 @@ def test_an_update(server, outside):  # noqa: F811
     server.says("0.4.0")
 
 
+def test_packages_are_downloaded_only_when_they_changed(server, outside):  # noqa: F811
+    server.runs()
+    asked = lambda: [path for path in outside.asked if path.startswith(("/simple/", "/packages/"))]  # noqa: E731
+    packages = lambda version: server.app / version / f"packages-{store.PYTHON_HERE}"  # noqa: E731
+
+    def updates(version):
+        outside.asked.clear()
+        assert server.update(version) == {"started": True}
+        server.says(version)
+        assert server.ended()["state"] == "done"
+        assert (packages(version) / "stand_in_package.py").is_file()
+
+    server.release("0.3.0")
+    updates("0.3.0")
+    assert not asked()
+    # Each version has its own: what happens to one's leaves the other's alone.
+    (packages("0.3.0") / "stand_in_package.py").write_text("changed")
+    assert "changed" not in (packages("0.2.0") / "stand_in_package.py").read_text()
+
+    files = {"sanjuro/start.py": RELEASED, "requirements.txt": f"# Others\nstand-in-package==1.0 --hash=sha256:{outside.hash}\n"}
+    outside.release("0.4.0", files=files)
+    updates("0.4.0")
+    assert asked()
+
+    # The same ones again, but something there can't be copied.
+    os.mkfifo(packages("0.4.0") / "odd")
+    outside.release("0.5.0", files=files)
+    updates("0.5.0")
+    assert asked() and not (packages("0.5.0") / "odd").exists()
+
+
 @pytest.mark.parametrize(
     ("does", "why"),
     [
@@ -209,6 +240,7 @@ def test_what_s_refused_changes_nothing(server, outside):  # noqa: F811
     outside.cut.clear()
 
     # Another while one is under way.
+    outside.release("0.4.0", package_hash="0" * 64)
     outside.go_on.clear()
     assert server.update("0.4.0") == {"started": True} and server.update("0.4.0") == {"refused": "running"}
     outside.server.shutdown()

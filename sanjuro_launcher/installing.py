@@ -45,8 +45,8 @@ class Getting:
         if (child := self._child) is not None:
             kill(child)
 
-    def version(self, release, needs_free=None):
-        """A release, whole and in its place."""
+    def version(self, release, needs_free=None, running=None):
+        """A release, whole and in its place. When it asks for the same packages as the version that's `running`, they're copied from there."""
         self.note(CODE, "")
         if PYTHON_HERE not in release.python:
             raise Problem(RELEASE, f"Sanjuro {release.version} doesn't run on Python {PYTHON_HERE}")
@@ -55,7 +55,9 @@ class Getting:
             releases.download(release, work / "release.zip")
             _unpack(work / "release.zip", work / "version" / "code")
             (work / "version" / "release.json").write_text(json.dumps(release.said))
-            self.packages(work / "version" / "code" / "requirements.txt", work)
+            asked = work / "version" / "code" / "requirements.txt"
+            if not self._copied(running, asked, work):
+                self.packages(asked, work)
             (work / "packages").rename(work / "version" / f"packages-{PYTHON_HERE}")
             compileall.compile_dir(work / "version" / "code" / "sanjuro", quiet=2)  # so its first start isn't slower
             return self.store.place(release.version, work / "version")
@@ -86,6 +88,20 @@ class Getting:
             return code
         finally:
             self._child = None
+
+    def _copied(self, running, asked, work):
+        """Whether the packages could be copied from the version that runs. A copy, so neither version depends on the other's. It doesn't
+        `note` the step PACKAGES, which pages show as "Downloading requirements…": nothing is downloaded."""
+        try:
+            if running is None or running.packages is None or (running.code / "requirements.txt").read_bytes() != asked.read_bytes():
+                return False
+            shutil.copytree(running.packages, work / "packages", symlinks=True)
+        except OSError as error:  # they're downloaded instead, which says what's wrong if that doesn't work either
+            say(f"its packages can't be copied: {error}")
+            shutil.rmtree(work / "packages", ignore_errors=True)
+            return False
+        say("its packages are the same, so they aren't downloaded again")
+        return True
 
     def packages(self, asked, work):
         """The Python packages a `requirements.txt` asks for, in `work / "packages"`."""
