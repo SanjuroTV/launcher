@@ -338,6 +338,19 @@ def test_a_sanjuro_from_another_folder_is_left_alone(computer):
     assert not computer.dir.exists() and computer.asked() == []
 
 
+@pytest.mark.parametrize("system, link", [("Linux", "engine/install"), ("Darwin", "desktop/setup/install/mac-install")])
+def test_docker_is_not_installed(computer, system, link):
+    if system == "Darwin" and Path("/Applications/Docker.app").exists():
+        pytest.skip("this Mac has Docker Desktop")
+    (computer.bin / "docker").unlink()
+    for tool in ("curl", "mktemp", "rm"):
+        (computer.bin / tool).symlink_to(shutil.which(tool))
+    (computer.bin / "uname").write_text(f'#!/bin/sh\n[ "$1" = -s ] && echo {system} || exec {shutil.which("uname")} "$@"\n')
+    (computer.bin / "uname").chmod(0o755)
+    said = computer.runs(PATH=str(computer.bin)).sees("Docker isn’t installed").sees(f"https://docs.docker.com/{link}/").ends(1)
+    assert "Where are your videos?" not in said and not computer.dir.exists()
+
+
 def test_docker_without_compose(computer):
     computer.says("no-compose", "yes")
     computer.runs().sees("doesn’t have Compose").ends(1)

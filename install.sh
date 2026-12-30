@@ -3,8 +3,8 @@
 #
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/SanjuroTV/launcher/master/install.sh)"
 #
-# It asks where the videos are, shows what it's about to do, and changes nothing before Y is pressed. Then it installs Docker if it's
-# missing (on Linux), makes a folder with compose.yaml and .env, and starts Sanjuro. Run again, it changes those settings.
+# Docker has to be installed already. It asks where the videos are, shows what it's about to do, and changes nothing before Y is pressed.
+# Then it makes a folder with compose.yaml and .env, and starts Sanjuro. Run again, it changes those settings.
 #
 #   SANJURO_DIR    the folder for the two files, instead of ~/sanjuro
 #   SANJURO_FROM   where compose.yaml comes from, to try a change to it
@@ -299,23 +299,7 @@ wait_for_docker() {
   return 1
 }
 
-get_docker() {
-  if [ "$SYSTEM" = Darwin ]; then
-    while [ "$DOCKER" = missing ]; do
-      title "Docker isn’t on this Mac yet"
-      say "Install Docker Desktop from https://docs.docker.com/desktop/setup/install/mac-install/ and open it."
-      say "Press any key once it’s running, or N to exit."
-      key
-      [ "$KEY" != N ] || leave
-      look_at_docker
-    done
-  elif [ "$DOCKER" = missing ]; then
-    title "Installing Docker…"
-    say "This is Docker’s own installer, from https://get.docker.com. It may ask for your password."
-    curl -fsSL https://get.docker.com -o "$TEMP/docker.sh" || fail "Docker’s installer couldn’t be downloaded." "Is this computer connected to the internet?"
-    as_admin sh "$TEMP/docker.sh" || fail "Docker couldn’t be installed." "What went wrong is above. https://docs.docker.com/engine/install/ says how to install it yourself. Then run this again."
-    look_at_docker
-  fi
+start_docker() {
   if [ "$DOCKER" = stopped ]; then
     say "Starting Docker…"
     if [ "$SYSTEM" = Darwin ]; then
@@ -327,6 +311,12 @@ get_docker() {
   fi
   [ "$DOCKER" = ready ] || too_old
   good "Docker is ready"
+}
+
+not_installed() {
+  local how=https://docs.docker.com/engine/install/
+  [ "$SYSTEM" != Darwin ] || how=https://docs.docker.com/desktop/setup/install/mac-install/
+  fail "Docker isn’t installed on this computer." "Sanjuro runs in Docker. Install it, then run this again:" "$how"
 }
 
 too_old() {
@@ -350,7 +340,6 @@ summary() {
   printf '  Time zone   %s\n' "$ZONE"
   printf '  Port        %s%s\n' "$PORT" "$WHY_PORT"
   printf '  Folder      %s\n' "$DIR"
-  [ "$DOCKER" != missing ] || printf '  Installs    %s\n' "Sanjuro and Docker, which isn’t on this computer yet"
   [ -z "$NOTE" ] || printf '\n%s\n' "$NOTE"
   if [ -n "$AGAIN" ]; then
     printf '\nPress %sY%s to save and restart it, or %sN%s to exit.\n' "$BOLD" "$PLAIN" "$BOLD" "$PLAIN"
@@ -490,9 +479,12 @@ main() {
   if [ -f "$DIR/compose.yaml" ] && ! grep -qF "$OURS" "$DIR/compose.yaml"; then
     fail "There’s something else in $DIR, or a Sanjuro that was set up another way." "Nothing was changed. To use another folder, put SANJURO_DIR=/another/folder in front of the command."
   fi
-  title "This sets up Sanjuro, your own video library, on this computer."
+  # Where Docker Desktop puts its commands when they're for one user. This terminal may be older than that.
+  [ "$SYSTEM" != Darwin ] || PATH=$PATH:$HOME/.docker/bin
   look_at_docker
+  [ "$DOCKER" != missing ] || not_installed
   [ "$DOCKER" != old ] || too_old
+  title "This sets up Sanjuro, your own video library, on this computer."
   # Where Docker needs an administrator, that's looked at after Y, so no password is asked for before.
   [ "$DOCKER" != ready ] || [ -n "$SUDO" ] || look_for_another
 
@@ -514,7 +506,7 @@ main() {
   settle
 
   say ""
-  get_docker
+  start_docker
   look_for_another
   mkdir -p "$DIR" || fail "The folder $DIR couldn’t be made."
   DIR=$(cd "$DIR" && pwd -P)

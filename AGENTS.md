@@ -36,6 +36,7 @@ What a version has to answer is in `version.py`, and what's in `app/` in `store.
 **People run `install.sh` straight from `master`, so merging a change publishes it.**
 
 - It runs on macOS's bash 3.2 as well as on newer ones, and needs only what every system has, and `curl`.
+- It never installs Docker, which is large: without it, it says so before asking anything, and stops.
 - It changes nothing, and asks for no password, before Y is pressed. It never touches a Sanjuro that was set up another way or from another
   folder, and it changes who can read the videos only when it's told to.
 - `tests/test_install_script.py` runs it in a terminal, with a stand-in for Docker. The **Check** workflow does that on Linux and on a Mac.

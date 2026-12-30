@@ -6,14 +6,14 @@ admin asks for it. If a new version doesn't work, it puts the old one back.
 
 ## Running Sanjuro
 
-On Linux or a Mac, paste this in a terminal:
+On Linux or a Mac, install [Docker](https://docs.docker.com/get-started/get-docker/) if you don't have it. Then paste this in a terminal:
 
 ```sh
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/SanjuroTV/launcher/master/install.sh)"
 ```
 
 It asks where your videos are, finds out the rest, and shows you what it's about to do. Nothing is changed before you press Y. Then it
-installs Docker if you don't have it (on a Mac, it tells you where to get it), checks that Sanjuro can read your videos, and starts it.
+checks that Sanjuro can read your videos, and starts it.
 
 The computer needs a 64-bit Intel, AMD or ARM processor. Sanjuro's settings are in a folder named `sanjuro` in your home folder. To
 change the folder with your videos, the port or the time zone, run the same command again.
