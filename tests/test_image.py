@@ -31,10 +31,10 @@ def docker(*args, check=True):
 
 
 class Container:
-    def __init__(self, *args):
+    def __init__(self, *args, image=IMAGE):
         self.name = f"sanjuro-launcher-test-{uuid.uuid4().hex[:8]}"
         # An anonymous volume for /data, which goes with the container.
-        docker("run", "--detach", "--name", self.name, "--publish", "127.0.0.1::8080", "--add-host", "host.docker.internal:host-gateway", *args, IMAGE)
+        docker("run", "--detach", "--name", self.name, "--publish", "127.0.0.1::8080", "--add-host", "host.docker.internal:host-gateway", *args, image)
 
     def run(self, *command, check=True):
         return docker("exec", self.name, *command, check=check)
@@ -52,6 +52,10 @@ class Container:
     def answers(self, seconds=30):
         """Sanjuro's own answer, once it's there and not the launcher."""
         return until(lambda: (got := self.ask()) and "X-Sanjuro-Launcher" not in got[1] and got, seconds)
+
+    def shows(self, text, seconds=30):
+        """The launcher's page, once it says this."""
+        return until(lambda: (got := self.ask()) and text in got[2] and got[2], seconds)
 
     def close(self):
         logs = subprocess.run(["docker", "logs", self.name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)

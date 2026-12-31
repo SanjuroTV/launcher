@@ -36,6 +36,17 @@ OTHER_DATA = 3
 BUSY = 4
 
 
+def _package():
+    try:
+        return (Path(__file__).resolve().parent / "package").read_text().strip()
+    except OSError:
+        return ""
+
+
+# The version of the Debian package this launcher came in, which `packaging/build` puts beside it. "" in Docker. The other is for tests.
+PACKAGE = os.environ.get("SANJURO_LAUNCHER_PACKAGE") or _package()
+
+
 def say(text):
     print(f"launcher: {text}", file=sys.stderr, flush=True)
 
@@ -61,6 +72,8 @@ class Version:
         if self.packages is not None:
             env["SANJURO_INSTALLED"] = self.code.parent.name  # so it knows that it can be updated
             env["SANJURO_LAUNCHER"] = str(LAUNCHER_VERSION)  # and to which releases
+        if PACKAGE:
+            env["SANJURO_LAUNCHER_PACKAGE"] = PACKAGE  # so its pages speak of `apt` and not of Docker
         env["SANJURO_SECRET_KEY"] = os.environ.get("SANJURO_SECRET_KEY") or secret_key(data_folder())
         return env
 

@@ -6,7 +6,9 @@ import hashlib
 import http.server
 import io
 import json
+import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -317,6 +319,21 @@ def test_another_python_gets_the_packages_of_the_version_that_s_installed(server
     server.launch()
     server.shows("doesn’t work with this Docker image")
     assert not packages.exists()
+
+
+def test_without_docker_the_page_gives_the_commands_for_a_debian_package(server, outside):
+    outside.release("0.3.0", launcher=99)
+    server.launch(SANJURO_LAUNCHER_PACKAGE="1.2")
+    text = server.shows("a newer launcher than this server has")[2]
+    assert "sudo apt full-upgrade" in text and "Docker" not in text and "1.2" not in text.split("<main>")[1]
+
+
+def test_no_problem_speaks_of_docker_on_a_server_without_it():
+    said = "import page; print(page.SAID)"
+    here = {**os.environ, "PYTHONPATH": str(LAUNCHER)}
+    for package, docker in (("", True), ("1.2", False)):
+        shown = subprocess.run([sys.executable, "-c", said], env={**here, "SANJURO_LAUNCHER_PACKAGE": package}, capture_output=True, text=True, check=True)
+        assert any(word in shown.stdout for word in ("Docker", "container", "image")) is docker
 
 
 def test_data_from_another_version_is_said_until_it_s_stopped(server):

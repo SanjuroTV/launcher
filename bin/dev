@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."
 VENV=.venv
 PYTHON=${PYTHON:-python3}
 IMAGE=${IMAGE:-sanjuro-launcher:dev}
+# What the package is made for: Raspberry Pi OS is based on it.
+DEBIAN=debian:trixie-slim
 
 usage() {
   cat <<'EOF'
@@ -15,6 +17,9 @@ Usage: bin/dev <command> [args]
   test [args]        Run the tests, in parallel (args go to pytest; -n 0 runs them in one process)
   lint [args]        Check the scripts with shellcheck, and the code with ruff (args go to `ruff check`)
   image              Build the Docker image, as sanjuro-launcher:dev (IMAGE changes that)
+  package [folder]   Make the Debian package, version 0.0, in dist/ or that folder. Needs Docker, or a Debian with dpkg-deb
+  test-package [args]
+                     Make the package, install it on a plain Debian in Docker, and run it there on a stand-in for Sanjuro
   test-image [args]  Build the image, then run it on a stand-in for Sanjuro, and on its newest release when there is one
 EOF
 }
@@ -30,6 +35,17 @@ image() {
   docker build --quiet --build-arg VERSION=0.0 --build-arg BUILT="$(date -u +%F)" --tag "$IMAGE" .
 }
 
+package() {
+  local out=${1:-dist}
+  mkdir -p "$out"
+  out=$(cd "$out" && pwd -P)
+  if command -v dpkg-deb >/dev/null; then
+    packaging/build 0.0 "$out"
+  else
+    docker run --rm --volume "$PWD:/launcher:ro" --volume "$out:/out" "$DEBIAN" /launcher/packaging/build 0.0 /out
+  fi
+}
+
 command=${1:-help}
 shift || true
 
@@ -40,7 +56,7 @@ case $command in
     ;;
   lint)
     setup
-    "$VENV/bin/shellcheck" install.sh bin/dev
+    "$VENV/bin/shellcheck" install.sh bin/dev packaging/build
     exec "$VENV/bin/ruff" check "$@"
     ;;
   image)
@@ -50,6 +66,14 @@ case $command in
     setup
     image
     SANJURO_TEST_IMAGE=$IMAGE exec "$VENV/bin/pytest" tests/test_image.py "$@"
+    ;;
+  package)
+    package "$@"
+    ;;
+  test-package)
+    setup
+    package
+    SANJURO_TEST_PACKAGE=$PWD/dist/sanjuro-launcher_0.0_all.deb SANJURO_TEST_DEBIAN=$DEBIAN exec "$VENV/bin/pytest" tests/test_package.py "$@"
     ;;
   help | -h | --help)
     usage

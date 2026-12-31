@@ -61,10 +61,25 @@ jobs:
       - name: Build the image and run it
         run: bin/dev test-image -rs
 
+  # The Debian package, on a plain Debian, on both kinds of machine too.
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Make the package, install it and run it
+        run: bin/dev test-package -rs
+
   # The one check a pull request needs before it's merged: every job above passed.
   check:
     if: always()
-    needs: [test, install-on-a-mac, image]
+    needs: [test, install-on-a-mac, image, package]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
