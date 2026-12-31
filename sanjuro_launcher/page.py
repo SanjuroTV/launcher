@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import problems
-from version import HEADER, PORT, say
+from version import HEADER, PACKAGE, PORT, say
 
 HERE = Path(__file__).resolve().parent
 @dataclass(frozen=True)
@@ -75,6 +75,15 @@ SAID = {
     problems.PYTHON: ("Sanjuro can’t start", "The version that’s installed doesn’t work with this Docker image.", ADMIN, "Go back to the image you had, update Sanjuro, and then change the image."),
     problems.DATA: ("Sanjuro can’t start", "Its data was last used by another version, most likely a newer one. Nothing was changed.", ADMIN, "Go back to the version you had, or install a newer one. The server’s log says more."),
 }  # fmt: skip
+# On a server without Docker, whose launcher came as a Debian package.
+APT = "<pre>sudo apt update\nsudo apt full-upgrade</pre>"
+if PACKAGE:
+    SAID |= {
+        problems.FOLDER: (*SAID[problems.FOLDER][:3], "Can the user <b>sanjuro</b> write to that folder?"),
+        problems.LAUNCHER: ("Sanjuro can’t be installed", "It needs a newer launcher than this server has. Nothing was changed.", ADMIN, "Connect to it over SSH, run these, and then restart it." + APT),
+        problems.RELEASE: ("Sanjuro can’t be installed", "The version to install doesn’t work with this server’s system. Nothing was installed.", ADMIN, "If you chose the version yourself, choose a newer one. Otherwise, connect to the server over SSH, run these, and then restart it." + APT),
+        problems.PYTHON: ("Sanjuro can’t start", "The version that’s installed doesn’t work with this server’s system. Nothing was changed.", ADMIN, "Was the system upgraded to a newer Debian? Sanjuro needs the one it was installed on."),
+    }  # fmt: skip
 # Those that can pass by themselves, or once someone has done what it says, without starting Sanjuro again.
 PASSES = {problems.INTERNET, problems.DOWNLOAD, problems.ROOM, problems.FOLDER}
 
@@ -103,7 +112,7 @@ def card(state):
         again = ""
         if state.problem in PASSES and state.again_at is not None:
             again = f"<p><b>It tries again by itself in {_in(state.again_at - time.monotonic())}.</b> You can leave this page open.</p>"
-        return f'{_head(title, line)}<div class="box"><b>{what}</b><p>{do}</p></div>{again}'
+        return f'{_head(title, line)}<div class="box"><b>{what}</b><div>{do}</div></div>{again}'
     # Read once: whoever does the work changes them meanwhile.
     work, step, detail = WORK[state.kind], state.step, state.detail
     percent, rows = work.begins[step], []

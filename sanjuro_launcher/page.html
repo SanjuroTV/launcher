@@ -56,7 +56,8 @@ li > span:nth-child(3) { color: var(--muted); font-size: 0.875rem; text-align: r
 .head .dot { margin-top: 5px; background: #a85a00; }
 .head > div { min-width: 0; }
 .box { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--warn); }
-.box p { color: var(--warn-ink); }
+.box > div { color: var(--warn-ink); overflow-wrap: anywhere; }
+pre { margin: 10px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--panel); color: var(--ink); font: 0.875rem/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
 @media (max-width: 640px) {
   body { padding: 16px 12px; }
   #card { padding: 20px; border-radius: 16px; }

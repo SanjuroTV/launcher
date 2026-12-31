@@ -1,6 +1,7 @@
 name: Image
 
-# Pushing a tag such as v1.2 publishes the image as 1.2 and as 1, which compose.yaml names. Its numbers have nothing to do with Sanjuro's.
+# Pushing a tag such as v1.2 publishes the image as 1.2 and as 1, which compose.yaml names, and the Debian package 1.2 as a release of this
+# repository, for whoever has a package repository to put it in. Their numbers have nothing to do with Sanjuro's.
 on:
   push:
     tags: ["v*"]
@@ -40,3 +41,24 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --pull --push \
             --build-arg VERSION="$VERSION" --build-arg BUILT="$(date -u +%F)" \
             --tag "$IMAGE:$VERSION" --tag "$IMAGE:$MAJOR" .
+
+  package:
+    # After the image, so there's never a package whose image didn't come out.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Make the package
+        run: |
+          mkdir out
+          packaging/build "${GITHUB_REF_NAME#v}" out
+          cd out && sha256sum ./*.deb | sed 's| \./| |' > SHA256SUMS && cat SHA256SUMS
+      - name: Publish it
+        run: >-
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Launcher ${GITHUB_REF_NAME#v}"
+          --notes "The launcher as a Debian package. With Docker, get the image instead: see the README."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

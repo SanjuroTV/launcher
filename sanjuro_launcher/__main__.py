@@ -1,5 +1,5 @@
 """The launcher: installs Sanjuro on a new server, starts it, keeps it running and updates it.
-In Docker it's the container's main process.
+In Docker it's the container's main process. Without Docker, a service runs it (`packaging/`).
 
     python -I <this folder>                 install Sanjuro if there's none, prepare the database, then run Sanjuro until stopped
     python -I <this folder> COMMAND …       prepare the database, then run a command instead, as Sanjuro's processes run

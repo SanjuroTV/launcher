@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Makes the Debian package `sanjuro-launcher`: the launcher, and what it needs of Debian. The same source and version give the same file.
+#
+#   packaging/build VERSION FOLDER     VERSION is the image's too, such as 1.2
+#
+# It only brings the program. The user it runs as, its service and its settings come from whoever installs it (Pijuro's package, on a Raspberry
+# Pi), so installing it starts nothing.
+set -euo pipefail
+
+version=${1:?Which version?}
+out=${2:?Into which folder?}
+[[ $version =~ ^[0-9]+\.[0-9]+$ ]] || { echo "The version is $version: it has to be like 1.2" >&2; exit 2; }
+here=$(cd "$(dirname "$0")/.." && pwd -P)
+out=$(cd "$out" && pwd -P)
+export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1767225600}
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+umask 022
+chmod 755 "$root"
+lib=$root/usr/lib/sanjuro-launcher
+doc=$root/usr/share/doc/sanjuro-launcher
+mkdir -p "$lib/fonts" "$doc" "$root/DEBIAN"
+install -m 644 "$here"/sanjuro_launcher/*.py "$here"/sanjuro_launcher/page.html "$lib"
+install -m 644 "$here"/sanjuro_launcher/fonts/* "$lib/fonts"
+install -m 644 "$here/LICENSE" "$doc/copyright"
+# So it knows that it isn't in Docker, and which version it is.
+echo "$version" > "$lib/package"
+
+# Sanjuro's packages are made for one Python (`requirements.txt`), so this doesn't fit a Debian with another.
+cat > "$root/DEBIAN/control" <<EOF
+Package: sanjuro-launcher
+Version: $version
+Architecture: all
+Maintainer: SanjuroTV <SanjuroTV@users.noreply.github.com>
+Depends: python3 (>= 3.13), python3 (<< 3.14), python3-pip, ffmpeg, tzdata, ca-certificates
+Section: video
+Priority: optional
+Homepage: https://github.com/SanjuroTV/launcher
+Installed-Size: $(du -sk "$root/usr" | cut -f1)
+Description: installs, starts and updates Sanjuro, a video library
+ Sanjuro itself isn't in this package: the launcher downloads its newest
+ release, keeps it running, and updates it when an admin asks for that.
+EOF
+
+find "$root" -exec touch --no-dereference --date="@$SOURCE_DATE_EPOCH" {} +
+dpkg-deb --root-owner-group -Zxz --build "$root" "$out/sanjuro-launcher_${version}_all.deb"
